@@ -22,6 +22,11 @@ jobs:
   tag:
     needs: check
     if: github.event_name == 'push'
+    # 一次只打一轮：两次推送挨得很近时，后一轮等前一轮推完标签再开始，不会抢着打同一个标签。
+    # 排队的被更新的一轮顶掉也没关系：每一轮都给所有还没标签的版本打上。
+    concurrency:
+      group: tag
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write

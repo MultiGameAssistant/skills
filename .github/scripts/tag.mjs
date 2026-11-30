@@ -10,6 +10,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
+// 别的一轮可能刚推了标签：先拿到远程最新的，已经有的就不再打。
+git('fetch', '--tags', '--quiet', 'origin')
 const has = tag => { try { git('rev-parse', '-q', '--verify', `refs/tags/${tag}`); return true } catch { return false } }
 const index = JSON.parse(readFileSync('index.json', 'utf8').replace(/^﻿/, ''))
 let made = 0

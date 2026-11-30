@@ -10,6 +10,9 @@
  * 用法:
  *   node .github/scripts/check.mjs              # 只查格式
  *   node .github/scripts/check.mjs HEAD~1       # 再和上一个提交比版本号
+ *
+ * 在 GitHub Actions 里缺标签算错；在自己电脑上只提醒：fork 里的标签可能是旧的，
+ * 先 `git fetch upstream --tags`（upstream 指向 MultiGameAssistant/skills）。
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -22,6 +25,12 @@ const OFFICIAL = 'MultiGameAssistant'
 const REQUIRES = /^(>=|>|<=|<|\^|=)?\s*v?\d[\w.]*(\s+(>=|>|<=|<|\^|=)?\s*v?\d[\w.]*)*$/
 const errors = []
 const fail = message => errors.push(message)
+const warnings = []
+const warn = message => warnings.push(message)
+/** GitHub Actions 里标签是全的，缺了就是错；自己电脑上的 fork 可能没有后来打的标签，只提醒。 */
+const strict = process.env.GITHUB_ACTIONS === 'true'
+let missingTags = 0
+const missingTag = message => { if (strict) fail(message); else { warn(message); missingTags += 1 } }
 
 function frontmatter(text) {
   const match = /^﻿?---\r?\n([\s\S]*?)\r?\n---/.exec(text)
@@ -91,7 +100,7 @@ for (const skill of index.skills ?? []) {
         if (VERSION.test(newer ?? '') && compare(old.version, newer) >= 0) fail(`${where}：history 要从新到旧，而且都比当前版本旧（${old.version}）`)
         newer = old.version
         if (old.changes !== undefined && (typeof old.changes !== 'string' || old.changes.length > 300)) fail(`${where}：history 里 ${old.version} 的 changes 写一句就够`)
-        if (tags !== undefined && !tags.has(`${skill.name}@${old.version}`)) fail(`${where}：history 里的 ${old.version} 没有标签 ${skill.name}@${old.version}（只写发布过的版本）`)
+        if (tags !== undefined && !tags.has(`${skill.name}@${old.version}`)) missingTag(`${where}：history 里的 ${old.version} 没有标签 ${skill.name}@${old.version}（只写发布过的版本）`)
       }
     }
   }
@@ -141,14 +150,20 @@ if (base !== undefined && base !== '' && !/^0+$/.test(base)) {
   for (const skill of index.skills ?? []) {
     const old = before.skills?.find(s => s.name === skill.name)
     if (old === undefined || !VERSION.test(old.version ?? '') || old.version === skill.version) continue
-    if (tags?.has(`${skill.name}@${old.version}`) === true && !(skill.history ?? []).some(h => h.version === old.version)) {
-      fail(`「${skill.name}」升了版本号：把旧的 ${old.version}（和它的 changes）写进 history 的最前面，用户才能换回去`)
-    }
+    if ((skill.history ?? []).some(h => h.version === old.version)) continue
+    const message = `「${skill.name}」升了版本号：把旧的 ${old.version}（和它的 changes）写进 history 的最前面，用户才能换回去（node .github/scripts/bump.mjs 会帮你挪）`
+    if (tags?.has(`${skill.name}@${old.version}`) === true) fail(message)
+    // 本地没有这个标签：可能是这次还没发布的版本，也可能是 fork 里的标签旧了。
+    else if (!strict && tags !== undefined) { warn(`${message}——如果 ${old.version} 已经发布过`); missingTags += 1 }
   }
 }
 
+if (warnings.length > 0) {
+  console.warn(warnings.map(w => `! ${w}`).join('\n'))
+  if (missingTags > 0) console.warn('! 本地缺标签：先 git fetch upstream --tags（upstream 指向 MultiGameAssistant/skills）再查；GitHub 上的检查缺标签会拦下')
+}
 if (errors.length > 0) {
   console.error(errors.map(e => `✗ ${e}`).join('\n'))
   process.exit(1)
 }
-console.log(`✓ ${index.skills.length} 个技能都没问题${base ? `（和 ${base} 比过版本号）` : ''}`)
+console.log(`✓ ${index.skills.length} 个技能${warnings.length > 0 ? '没有错，但有上面的提醒' : '都没问题'}${base ? `（和 ${base} 比过版本号）` : ''}`)

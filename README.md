@@ -86,7 +86,21 @@ description: 一两句话：做什么，用户说什么时用（agent 靠它决�
 - 新游戏：`games/<游戏 id>/_game/<作者>/game-<游戏 id>/SKILL.md`，写清楚活动、任务、邮件在哪个界面，剩余时间怎么写，哪些操作不能做（不花资源、不点购买）。
 - 新游戏包：在游戏的文件夹里放 `game.yaml`（格式见 MultiGameAssistant 的 `packages/pack-schema`）。
 - 新脚本：放到它玩的游戏和它自己的文件夹下面，`games/<游戏 id>/<脚本 id>/<作者>/<技能名>/SKILL.md`，写安装要注意的、常用任务、配置文件在哪、常见报错怎么处理；做成脚本包时旁边放 `adg.script.yaml`，文件夹名用它的 `id`。别人已经有这个脚本的包，你也可以放一个自己的（名字带你的前缀），用户自己挑。
-- 改了已有技能（SKILL.md 或它文件夹里的任何文件），在 `index.json` 里把原来的 `version` 和 `changes` 挪进 `history` 的最前面，再把 `version` 升一级、`changes` 写一句改了什么；用户那边会收到「有新版」，也能换回旧版。小修改升修订号（1.1.0 → 1.1.1），加了做法升次版本号，换了做法、要用户重新设置的升主版本号。
-- 用到了新版软件才有的工具，写上 `requires`，旧版软件就不会拿到这一版。
-- 提交前可以本地跑一遍检查：`node .github/scripts/check.mjs`（和上一个提交比：`node .github/scripts/check.mjs HEAD~1`）。
+- 改了已有技能（SKILL.md 或它文件夹里的任何文件），升它的版本号：
+
+  ```
+  node .github/scripts/bump.mjs maa patch "一句话写这一版改了什么"
+  ```
+
+  它把 `index.json` 里原来的 `version` 和 `changes` 挪进 `history` 的最前面，写上新的。用户那边会收到「有新版」，也能换回旧版。小修改用 `patch`（1.1.0 → 1.1.1），加了做法用 `minor`，换了做法、要用户重新设置的用 `major`；也可以直接写版本号。同一个 PR 里又改了一次、上一个版本还没发布：加 `--unreleased`，直接改掉它，不写进 history。
+- 用到了新版软件才有的工具，写上 `requires`（`bump.mjs` 加 `--requires ">=2.3.0"`），旧版软件就不会拿到这一版。
+- **标签不用自己打**：合进 main 后 GitHub 上的检查给每个新版本打 `<技能名>@<版本>`。已经发布的标签不能移动或删除（软件靠它下载那一版），所以发布过的版本有问题，就再升一个版本修掉。
+- 提交前可以本地跑一遍检查：`node .github/scripts/check.mjs`（和上一个提交比：`node .github/scripts/check.mjs HEAD~1`）。`bump.mjs` 和检查要看标签，fork 里的标签不会自己更新，先拿一次上游的：
+
+  ```
+  git remote add upstream https://github.com/MultiGameAssistant/skills.git   # 只要加一次
+  git fetch upstream --tags
+  ```
+
+  本地缺标签时检查只提醒，GitHub 上的检查会拦下。
 - 只写有确切出处的做法，不放账号、密码、CDK 等私人信息。
