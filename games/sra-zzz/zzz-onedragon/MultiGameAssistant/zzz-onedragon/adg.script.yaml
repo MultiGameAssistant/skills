@@ -1,0 +1,272 @@
+id: zzz-onedragon
+name: 绝区零 一条龙
+description: 按《绝区零》PC 版客户端自动完成日常：读取你自己在一条龙界面里勾选的功能顺序，逐个完成领邮件、刷体力、领奖励、清空洞等
+family: cli
+source:
+  github: OneDragon-Anything/ZenlessZoneZero-OneDragon
+  release:
+    asset:
+      - 'ZenlessZoneZero-OneDragon-{version}-WithRuntime-Full.zip'
+      - 'ZenlessZoneZero-OneDragon-{version}-WithRuntime.zip'
+config:
+  files:
+    - { path: config/one_dragon.yml, format: yaml }
+    - { path: config/01/game_account.yml, format: yaml }
+    - { path: config/01/game.yml, format: yaml }
+    - { path: config/01/one_dragon/_group.yml, format: yaml }
+    - { path: config/01/one_dragon/charge_plan.yml, format: yaml }
+detect:
+  files:
+    - OneDragon-RuntimeLauncher.exe
+    - src/zzz_od/win_exe/runtime_launcher.py
+launch:
+  exe: OneDragon-RuntimeLauncher.exe
+  args: []
+  stopAfterDone: false
+tasks:
+  - id: one-dragon
+    title: 一条龙（按你勾选的功能顺序全跑）
+    description: 按你在「一条龙 → 一条龙运行」里勾选的功能和顺序，逐个完成当天还没做的日常；今天已经完成的功能会跳过。默认包含很多项（兑换码、邮件、每日签到、录像店营业、咖啡店、体力刷本、活跃度奖励、丽都城募、丽都周纪、恶名狩猎、迷失之地、枯萎之都、式舆防卫战、情报板、随便观、锄大地、驱动盘拆解），实际做哪些以你的勾选为准；全部跑完后发一条总览通知，并关掉游戏（完成或中途失败都会关，一条龙根本没开始时不会关）。
+    utterances: [绝区零日常, 绝区零一条龙, 绝区零清一下, 绝区零打一下, 绝区零每日任务, 一条龙日常, 绝区零清体力刷本, 绝区零领奖励, 绝区零喝咖啡, 绝区零签到]
+    args: ['--onedragon', '-c']
+    resources: { input: desktop }
+    success: done-log
+    expectedDuration: 60m
+game:
+  name: 绝区零
+  pc: { process: ZenlessZoneZero.exe }
+  selfLaunch: always
+  startupSeconds: 180
+logs:
+  sources:
+    - stdout: true
+    - path: .log/log.txt
+  rules:
+    - { match: '指令\[ 一条龙 \] 执行成功', level: done, tag: zzz-done }
+    - { match: '指令\[ 一条龙 \] 执行失败', level: error, tag: zzz-failed }
+    - { match: '执行出错', level: error, tag: zzz-exception }
+    - { match: '初始化出错', level: error, tag: zzz-init }
+    - { match: '关闭游戏成功', level: info }
+    - { match: '代码源 GitHub 拉取失败', level: warning, tag: git-sync-retry }
+    - { match: '代码源 CNB 拉取失败', level: warning, tag: git-sync-retry }
+    - { match: '暂时无法获取更新', level: warning, tag: git-sync-old }
+    - { match: '登录信息未配置完整', level: warning, tag: login-skip }
+    - { match: '未配置游戏路径', level: error, tag: game-path }
+    - { match: '未找到有效实例', level: error, tag: bad-instance }
+    - { match: '等待应用 one_dragon 初始化超时', level: error, tag: zzz-init-timeout }
+recovery:
+  - { on: zzz-init-timeout, do: restart }
+guide:
+  overview: >-
+    绝区零一条龙用图像识别操作《绝区零》PC 版客户端，替你完成每天、每周重复的日常。它按你在它自己界面里勾选的功能和顺序逐个跑（今天已经完成的会跳过），
+    会自己启动游戏、自己登录（用游戏里保存的登录状态）、自己点菜单和打本；运行期间它会真实地控制鼠标和键盘（游戏画面要一直完整可见、不能被别的窗口遮挡），
+    所以跑的时候最好别用这台电脑、别切窗口，也别同时跑别的会抢鼠标键盘的脚本。它不支持云·绝区零（网页云游戏、Windows 云客户端），也不支持模拟器里的绝区零。
+  setup:
+    - 先手动打开一次一条龙界面：在软件「脚本」页点它、选「打开脚本修改设置」（或直接运行 OneDragon-RuntimeLauncher.exe），首次启动要选 Windows 管理员权限提示里的「是」，并等「首次运行，正在同步代码仓库」跑完。
+    - 「账户管理 → 多账户管理 → 当前账户设置 → 游戏路径」选游戏本体，路径要指到 游戏目录\games\ZenlessZoneZero Game\ZenlessZoneZero.exe，不要选启动器；同一页的「游戏区服」选你实际玩的区服（国服、B服、美服、欧服、亚服、港澳台服），换过区服要重启一条龙。
+    - 「设置 → 游戏设置」的「输入方式」选「剪贴板」（避免输入法冲突）；「按键设置」如果游戏里改过键位，照着游戏里的改，没改过就不用动。
+    - 想让它自己把游戏拉成固定画面：在「设置 → 游戏设置 → 启动参数」打开开关，窗口尺寸选「1920x1080」、全屏选「窗口化」（或显示器本来就是 16:9 时选「全屏」）；不开也行，但要自己把游戏调到 1920x1080 且不被任何窗口遮挡。
+    - 游戏内「设置 → 画面」：显示模式用 1920x1080 窗口（分辨率要 16:9）；帧率限制在 30 或 60，不要开无限帧率；关掉 HDR、护眼/夜间模式、N 卡滤镜、XBOX 滤镜；「设置 → 输入」镜头灵敏度设成 2 或 3、镜头自动跟随转动设为「关闭」；「设置 → 其他」战斗伤害跳字显示设为「关闭」或「伤害跳字整合」、字体选项选「全局细体」。
+    - 「资源管理」里确认「代码同步」已经成功、OCR 识别和识别模型（含闪光识别等专用模型）都下载好了；第一次跑建议在「一条龙 → 一条龙运行」里只勾两三个简单的（例如邮件、活跃度奖励），确认流程通了再全勾。
+    - 要用到编队的功能（体力刷本、恶名狩猎、迷失之地、枯萎之都、式舆防卫战、情报板等）还要先在游戏里设好预备编队，再到「一条龙 → 预备编队」点「开始」让它自动识别，编队名建议用中文、不要只用数字。
+    - 一条龙界面改完设置后关掉窗口就会保存；下次运行日常按你最新的勾选和设置来。
+  checks:
+    - 一条龙没有在别的地方开着，上一次运行已经结束。
+    - 游戏能正常启动到登录界面；跑之前先把游戏里点一次就消失的提示（新公告、活动弹窗等）自己点掉，脚本不处理这些。
+    - 游戏窗口在 1920x1080 尺寸、完整露在最前面，跑的时候别切窗口、别最小化、别用别的程序抢鼠标键盘。
+    - 别让电脑中途睡眠或休眠；一条龙会自己判断今天哪些做过了，中途断了再跑一次只会补没做完的。
+  features:
+    - title: 兑换码
+      description: 自动检测并兑换还没有兑换过的兑换码（可以手动配置，也会跟着前瞻兑换码自动更新）。
+      enable: 在「一条龙 → 一条龙运行」里勾选「兑换码」。
+      tasks: [one-dragon]
+    - title: 邮件
+      description: 每天打开邮件尝试全部领取，不管邮件里有没有内容都会走一遍。
+      enable: 在「一条龙 → 一条龙运行」里勾选「邮件」。
+      tasks: [one-dragon]
+    - title: 每日签到
+      description: 按配置完成吼吼饼铺、卦象集录或刮刮卡签到。
+      enable: 在「一条龙 → 一条龙运行」里勾选「每日签到」，点它右边的设置选要做哪种签到。
+      tasks: [one-dragon]
+    - title: 录像店营业
+      description: 传送到指定地点完成录像店营业。
+      enable: 在「一条龙 → 一条龙运行」里勾选「录像店营业」，按需要在设置里选地点。
+      tasks: [one-dragon]
+    - title: 咖啡店
+      description: 去咖啡店点每天的免费咖啡（恢复电量）。
+      enable: 在「一条龙 → 一条龙运行」里勾选「咖啡店」。
+      tasks: [one-dragon]
+    - title: 体力刷本
+      description: 打开快捷手册-训练，按你在「一条龙 → 体力计划」里配的计划把电量用掉。
+      enable: 在「一条龙 → 一条龙运行」里勾选「体力刷本」，并在「一条龙 → 体力计划」里配好要刷的副本和次数。
+      tasks: [one-dragon]
+    - title: 活跃度奖励
+      description: 打开快捷手册-日常领取活跃度奖励。官方建议把它排在比较靠后的位置。
+      enable: 在「一条龙 → 一条龙运行」里勾选「活跃度奖励」，用右边的上移下移调顺序。
+      tasks: [one-dragon]
+    - title: 丽都城募
+      description: 打开丽都城募领取经验和奖励。
+      enable: 在「一条龙 → 一条龙运行」里勾选「丽都城募」。
+      tasks: [one-dragon]
+    - title: 丽都周纪
+      description: 每周打开丽都周纪领取积分和奖励。
+      enable: 在「一条龙 → 一条龙运行」里勾选「丽都周纪(领奖励)」。
+      tasks: [one-dragon]
+    - title: 恶名狩猎
+      description: 每周打开快捷手册-训练按配置完成恶名狩猎周期挑战。
+      enable: 在「一条龙 → 一条龙运行」里勾选「恶名狩猎」，并在设置里选好难度和次数。
+      tasks: [one-dragon]
+    - title: 迷失之地
+      description: 每周打开快捷手册-作战按配置完成零号空洞-迷失之地。
+      enable: 在「一条龙 → 一条龙运行」里勾选「迷失之地」，并在设置里选周期奖励、业绩点等目标。
+      tasks: [one-dragon]
+    - title: 枯萎之都
+      description: 每周打开快捷手册-作战按配置完成零号空洞-枯萎之都（和迷失之地共用每周奖励次数）。
+      enable: 在「一条龙 → 一条龙运行」里勾选「枯萎之都」。
+      tasks: [one-dragon]
+    - title: 式舆防卫战
+      description: 自动打开快捷手册-作战打式舆防卫战的剧变节点，会自动扫描配队。
+      enable: 在「一条龙 → 一条龙运行」里勾选「式舆防卫战」。
+      tasks: [one-dragon]
+    - title: 情报板
+      description: 每周打开情报板按配置接取并完成委托。
+      enable: 在「一条龙 → 一条龙运行」里勾选「情报板」，按需要在设置里选委托类型。
+      tasks: [one-dragon]
+    - title: 随便观
+      description: 每天前往澄辉坪-随便观按配置完成经营任务。
+      enable: 在「一条龙 → 一条龙运行」里勾选「随便观」。
+      tasks: [one-dragon]
+    - title: 锄大地
+      description: 每天前往航天城按配置清理野怪刷基础材料。
+      enable: 在「一条龙 → 一条龙运行」里勾选「锄大地」，按需要在设置里选路线。
+      tasks: [one-dragon]
+    - title: 驱动盘拆解
+      description: 每天打开驱动仓库按配置批量拆解驱动盘，默认只拆 A 及以下——拆了不能恢复，勾之前先确认设置。
+      enable: 在「一条龙 → 一条龙运行」里勾选「驱动盘拆解」，点设置确认拆解品质。
+      tasks: [one-dragon]
+    - title: 运行结果通知
+      description: 一条龙跑完后按你配置的方式（邮件、钉钉、飞书、QQ 官方机器人等）发一条运行总览；本软件自己的运行记录照样能看，关掉它不影响任务。
+      enable: 在「一条龙 → 一条龙运行 → 运行设置」里打开「应用通知」，再到「设置 → 通知设置」选通知方式并点「测试当前方式」。
+      tasks: [one-dragon]
+  config:
+    - file: config/one_dragon.yml
+      about: 一条龙全局配置：账号实例列表、要跑哪些实例、跑完后的动作
+      keys:
+        - path: [instance_list]
+          meaning: 账号实例列表（idx 是实例编号，name 是名字，active_in_od 表示是否放进一条龙里跑）
+          values: 每一项有 idx、name、active、active_in_od
+          default: 第一次启动时自动建一个 idx=1 的实例
+          advice: 只玩一个号留着默认就行；两个号以上再在界面上「新增」
+        - path: [instance_run]
+          meaning: 一条龙跑全部实例还是只跑当前
+          values: 全部实例 / 仅运行当前
+          default: 全部实例
+          advice: 只有一个号时不用管
+        - path: [after_done]
+          meaning: 一条龙跑完之后的动作（界面上叫运行后动作）
+          values: 无 / 关闭游戏 / 关机 / 休眠 / 睡眠
+          default: 无
+          advice: 留在「无」：本软件运行日常时已经会关游戏；设成关机或休眠会连电脑一起关掉
+    - file: config/01/game_account.yml
+      about: 当前账号实例（01）的游戏路径、区服、语言和登录信息
+      keys:
+        - path: [game_path]
+          meaning: 游戏本体 exe 的完整路径
+          values: 例 D:/Games/ZenlessZoneZero Game/ZenlessZoneZero.exe
+          default: 空
+          advice: 一定要指到 games\ZenlessZoneZero Game\ZenlessZoneZero.exe，不要指启动器，否则打开游戏这一步会失败
+        - path: [game_region]
+          meaning: 游戏区服
+          values: cn（国服）/ cn_b（B服）/ us（美服）/ eu（欧服）/ asia（亚服）/ twhkmo（港澳台服）
+          default: cn
+          advice: 填错会找错窗口、刷新时间也算错；换过区服要重启一条龙
+        - path: [force_login_before_run]
+          meaning: 一条龙运行前要不要用配置的账号密码强制重新登录
+          values: true / false
+          default: false
+          advice: 一般留 false，用游戏里保存的登录状态
+    - file: config/01/game.yml
+      about: 游戏相关设置：输入方式、启动参数
+      keys:
+        - path: [type_input_way]
+          meaning: 输入文本时用剪贴板还是模拟键盘
+          values: clipboard（剪贴板）/ input（键盘输入）
+          default: clipboard
+          advice: 用「剪贴板」；剪贴板写入失败再换「键盘输入」
+        - path: [launch_argument]
+          meaning: 一条龙启动游戏时要不要带上固定窗口尺寸和显示方式的参数
+          values: true / false
+          default: false
+          advice: 想让脚本自己把游戏拉成 1920x1080 窗口就设 true
+        - path: [screen_size]
+          meaning: 启动参数打开时用的窗口尺寸
+          values: 1920x1080 / 2560x1440 / 3840x2160
+          default: 1920x1080
+          advice: 用 1920x1080，其他分辨率可能影响识别
+        - path: [full_screen]
+          meaning: 启动参数打开时用窗口化还是全屏
+          values: 0 是窗口化，1 是全屏
+          default: 0
+          advice: 显示器是 16:9 时可以用全屏，否则窗口化
+    - file: config/01/one_dragon/_group.yml
+      about: 一条龙要跑哪些功能、按什么顺序跑
+      keys:
+        - path: [app_list]
+          meaning: 有序的功能列表，每一项的 app_id 是功能名、enabled 表示是否勾选，顺序就是执行顺序
+          values: 例如 app_id 为 email、enabled 为 true 的一项就是做邮件
+          default: 第一次打开「一条龙运行」时按内置顺序生成，默认勾选大部分日常
+          advice: 不要直接改这个文件，在「一条龙 → 一条龙运行」里勾选和调顺序
+    - file: config/01/one_dragon/charge_plan.yml
+      about: 体力刷本的计划：一天要刷哪些副本、刷几次、电量不够时怎么办；一条龙每次运行先读这份文件里排好的计划，按顺序执行
+      keys:
+        - path: [plan_list]
+          meaning: 要刷的副本计划列表，按顺序一项一项执行；每一项写页签（训练）、副本（如实战模拟室）、材料或关卡类型、关卡名、一轮刷几次（plan_times）和卡片数量（card_num）；实战模拟室每张卡片 20 电量，已跑次数（run_times）由脚本自己记录，不用手改
+          values: 实战模拟室（基础材料下的调查专项、音擎专项、赏金专项、镀剂专项等）、区域巡防、专业挑战室、恶名狩猎、合成电池
+          default: 空；没有计划时一条龙会报「没有可运行的计划」
+          advice: 只清体力就放一条：实战模拟室、基础材料、赏金专项，plan_times 写 1，card_num 写 1，每场固定 20 电量
+        - path: [plan_list, card_num]
+          meaning: 每项计划里的卡片数量，实战模拟室一次挑战用几张怪物卡、每张 20 电量；写 1 就是每场 20 电量，写 5 就是每场 100 电量；写「默认数量」表示不点数量、沿用游戏里当前选中的卡片数
+          values: 1 / 2 / 3 / 4 / 5，或「默认数量」
+          default: 「默认数量」
+          advice: 想保证每场 20 电量、一直刷到不够一场，写 1
+        - path: [loop]
+          meaning: 循环执行；这一轮计划全部做完后把已跑次数清零再来一轮，直到电量连一场都不够
+          values: true 开，false 关
+          default: true
+          advice: 一次把电量用到不够一场就保持 true
+        - path: [skip_plan]
+          meaning: 电量不够时要不要跳过这一项、去试后面的计划
+          values: true 跳过并试下一项，false 直接结束本轮
+          default: false
+          advice: 只有一条计划时保持 false，电量不够会正常收工
+        - path: [restore_charge]
+          meaning: 电量不够一场时用什么补足缺口
+          values: 不使用 / 使用储蓄电量 / 使用以太电池 / 同时使用储蓄电量和以太电池
+          default: 不使用
+          advice: 只用当前电量就留「不使用」，脚本会在不够一场时收工
+  troubleshooting:
+    - problem: 日志里出现「未配置游戏路径，请前往 [ 账户管理 ] -> [ 游戏路径 ] 手动设置」
+      cause: 当前账号实例还没填游戏本体路径
+      fix: 到「账户管理 → 多账户管理 → 当前账户设置 → 游戏路径」选 games\ZenlessZoneZero Game\ZenlessZoneZero.exe，别选启动器。
+      tag: game-path
+    - problem: 日志里出现「未打开游戏窗口 绝区零」，或者游戏晚起了但停在登录或资源下载界面不动
+      cause: 游戏没启动、窗口标题不是「绝区零」（区服或渠道不对）或游戏没登录
+      fix: 手动打开一次游戏确认能进到大厅；检查「游戏区服」选的和你玩的服一致；改过窗口标题的到「当前账户设置 → 自定义窗口标题」按实际标题改。
+    - problem: 日志里出现「代码源 GitHub 拉取失败」「代码源 CNB 拉取失败」，最后是「暂时无法获取更新」
+      cause: 启动时自动更新代码连不上 GitHub 和 CNB，这次用的是本地现有版本，不影响运行
+      fix: 不用管这次任务；想更新代码就到「资源管理 → 代码同步 → 设置」换个代码源，或在「代理设置」里开代理。
+      tag: git-sync-retry
+    - problem: 日志里出现「指令[ 一条龙 ] 执行失败」
+      cause: 中途有节点反复失败（识别不对、弹窗挡住、网络断）
+      fix: 在日志里往上找最后几条「节点 返回状态」看停在哪一步；把对应的弹窗手动点掉再跑一次，今天已经完成的功能会自动跳过。
+      tag: zzz-failed
+    - problem: 日志里出现「执行出错」或「初始化出错」
+      cause: 脚本内部异常（截图失败、模型没下载好、配置文件读不了）
+      fix: 先打开一次一条龙界面到「资源管理」，确认 OCR 识别和识别模型都下载好了；还不行就保留 .log/log.txt 整份再求助。
+      tag: zzz-exception
+    - problem: 任务一开始就结束，日志几乎只有启动器和「首次运行，正在同步代码仓库」几行
+      cause: 启动器同步代码时几个代码源都连不上，或者被系统拦下
+      fix: 换成能访问 GitHub 的网络（或手机热点）再跑；确认 Windows 管理员权限提示点的是「是」。
+    - problem: 画面一直识别错、频繁出错
+      cause: 游戏窗口不是 1920x1080 的 16:9、被别的窗口或悬浮窗挡住，或者开了 HDR、滤镜
+      fix: 把游戏设成 1920x1080 窗口并完整露出，关掉 HDR、护眼模式、N 卡滤镜、XBOX 滤镜和伤害跳字。
